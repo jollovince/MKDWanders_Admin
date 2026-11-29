@@ -50,6 +50,35 @@ const pkgName = i => i.pkg || i.packageTitle || i.title || "Tour Package";
 
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let detailOpener = null, pkgFormOpener = null;
+let pkgDirty = false, detailDirty = false;
+
+// Overlay wiring. Only real typing counts as unsaved work (pkg-form-v2 fires synthetic input events).
+function wireOverlays() {
+  const pkg = $("pkg-form"), det = $("inq-detail");
+  if (!pkg || !det) return;
+  ["input", "change"].forEach(t => pkg.addEventListener(t, e => { if (e.isTrusted) pkgDirty = true; }));
+  ["input", "change"].forEach(t => det.addEventListener(t, e => { if (e.isTrusted) detailDirty = true; }));
+  // Esc: route through the same close path so the unsaved-changes check runs
+  pkg.addEventListener("cancel", e => { e.preventDefault(); closePkgForm(); });
+  det.addEventListener("cancel", e => { e.preventDefault(); closeDetail(); });
+  // Backdrop click closes the booking details (not the long package form)
+  det.addEventListener("click", e => { if (e.target === det) closeDetail(); });
+  // A toast raised just before an overlay closes moves out with it instead of vanishing
+  const rescueToasts = dlg => { const host = dlg.querySelector(".toast-host"); if (host?.children.length) $("toasts").append(...host.children); };
+  pkg.addEventListener("close", () => {
+    rescueToasts(pkg);
+    files.pkg = null; pkgDirty = false;
+    if (pkgFormOpener?.isConnected) pkgFormOpener.focus();
+    pkgFormOpener = null;
+  });
+  det.addEventListener("close", () => {
+    rescueToasts(det);
+    currentInq = null; detailDirty = false;
+    if (detailOpener?.isConnected) detailOpener.focus(); else $("inq-search")?.focus();
+    detailOpener = null;
+  });
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wireOverlays); else wireOverlays();
 
 // Nav badge: the count is read as part of the button name ("Booking Inquiries, 3 pending")
 function setNavBadge(el, n, noun) {
@@ -61,7 +90,8 @@ function toast(msg, type = "ok") {
   const t = document.createElement("div");
   t.className = "toast" + (type === "err" ? " err" : "");
   t.textContent = msg;
-  $("toasts").appendChild(t);
+  const host = document.querySelector("dialog.sheet[open] .toast-host") || $("toasts");
+  host.appendChild(t);
   setTimeout(() => t.remove(), 3200);
 }
 
@@ -266,6 +296,7 @@ export function go(sec, btn) {
   });
   $("page-title").textContent = labels[sec] || "Dashboard";
   document.title = `${labels[sec] || "Dashboard"} · MKDWander Admin`;
+  if (sec !== "chatbot") setChatOverlay(false);
   $("main").scrollTop = 0;
   // Keyboard and screen-reader users land at the start of the new section, not back in the sidebar
   $("main").focus({ preventScroll: true });
@@ -640,17 +671,20 @@ $("pkg-schedule-type").value =
   $("pkg-hint").textContent = pkg?.poster ? "Choose a new image to replace current poster" : "Click or drag the agency poster (PNG, JPG)";
   $("pkg-file").value = "";
   files.pkg = null;
-  pkgFormOpener = document.activeElement;
-  $("pkg-form").style.display = "block";
+  const dlg = $("pkg-form");
+  if (!$("sec-packages").classList.contains("active")) go("packages", null);
+  if (!dlg.open) { pkgFormOpener = document.activeElement; dlg.showModal(); }
+  pkgDirty = false;
+  dlg.querySelector(".form-body").scrollTop = 0;
   $("pkg-form-title").focus({ preventScroll: true });
-  $("pkg-form").scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
 }
 
-export function closePkgForm() { 
-  $("pkg-form").style.display = "none"; 
-  files.pkg = null;
-  if (pkgFormOpener?.isConnected) pkgFormOpener.focus();
-  pkgFormOpener = null;
+// Cancel, the X, and Esc all come through here; a successful save passes { force: true }.
+export function closePkgForm(opts = {}) {
+  const dlg = $("pkg-form");
+  if (!dlg.open) return;
+  if (pkgDirty && !opts.force && !confirm("Discard your changes to this package?")) return;
+  dlg.close();
 }
 
 export function previewImg(event, imgId, hintId, kind) {
@@ -773,7 +807,7 @@ scheduleType: scheduleType
       });
     }
 
-    closePkgForm();
+    closePkgForm({ force: true });
     toast(id ? "Package updated." : "Package saved successfully.");
   } catch (err) {
     console.error(err);
@@ -1002,17 +1036,23 @@ export function openDetail(id) {
     $("det-pay-when").textContent = fmtDate(i.paymentSubmittedAt);
   }
   
-  if (!$("inq-detail").contains(document.activeElement)) detailOpener = document.activeElement;
-  $("inq-detail").style.display = "block";
-  $("inq-detail").focus({ preventScroll: true });
-  $("inq-detail").scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  const dlg = $("inq-detail");
+  if (!$("sec-inquiries").classList.contains("active")) go("inquiries", null);
+  if (!dlg.open) {
+    detailOpener = document.activeElement;
+    dlg.showModal();
+    dlg.querySelector(".sheet-body").scrollTop = 0;
+    $("booking-detail-title").focus({ preventScroll: true });
+  }
+  detailDirty = false;
 }
 
-export function closeDetail() { 
-  $("inq-detail").style.display = "none"; 
-  currentInq = null; 
-  if (detailOpener?.isConnected) detailOpener.focus(); else $("inq-search")?.focus();
-  detailOpener = null;
+// The X, Esc and a backdrop click come through here; a finished action passes { force: true }.
+export function closeDetail(opts = {}) {
+  const dlg = $("inq-detail");
+  if (!dlg.open) return;
+  if (detailDirty && !opts.force && !confirm("Discard the message you were writing?")) return;
+  dlg.close();
 }
 
 async function setStatus(status, stamp, msg, extra = {}) {
@@ -1023,7 +1063,7 @@ async function setStatus(status, stamp, msg, extra = {}) {
     if (note) data.adminNote = note;
     await updateDoc(doc(db, "booking_inquiries", currentInq.id), data);
     toast(msg);
-    closeDetail();
+    closeDetail({ force: true });
   } catch (err) { 
     toast("Update failed: " + err.message, "err"); 
   }
@@ -1268,7 +1308,8 @@ function renderChats() {
 
 const bubbleClass = m => { const s = m.role || m.sender; return s === "user" ? "bubble-user" : s === "agent" ? "bubble-agent" : "bubble-bot"; };
 
-export function openChat(id) {
+// `refresh` is true when a Firestore update re-renders the open thread: no focus moves, no overlay.
+export function openChat(id, refresh = false) {
   activeChat = id;
   const c = chats.find(x => x.id === id);
   if (!c) return;
@@ -1283,7 +1324,32 @@ export function openChat(id) {
   $("chat-reply-bar").style.display = "flex";
   $("btn-chat-resolve").style.display = st === "resolved" ? "none" : "inline-flex";
   renderChats();
+  if (!refresh && chatMobile.matches) {
+    setChatOverlay(true);
+    $("chat-active-name").focus({ preventScroll: true });
+  }
 }
+
+// Mobile/tablet: the open conversation covers the screen; the rest of the page is inert meanwhile.
+const chatMobile = window.matchMedia("(max-width: 900px)");
+function setChatOverlay(on) {
+  const layout = document.querySelector("#sec-chatbot .chat-layout");
+  layout.classList.toggle("chat-open", on);
+  const behind = [$("sidebar"), document.querySelector(".topbar"), document.querySelector("#sec-chatbot .ph"), document.querySelector("#sec-chatbot .chat-list")];
+  behind.forEach(el => { if (el) el.inert = on && chatMobile.matches; });
+}
+export function closeChat() {
+  if (!document.querySelector("#sec-chatbot .chat-layout.chat-open")) return;
+  setChatOverlay(false);
+  // the list re-renders on open, so return focus to the current row rather than the old node
+  document.querySelector(".chat-item.on")?.focus();
+}
+chatMobile.addEventListener("change", () => {
+  if (!chatMobile.matches) setChatOverlay(false);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && chatMobile.matches && document.querySelector(".chat-layout.chat-open")) { e.preventDefault(); closeChat(); }
+});
 
 export async function sendChatReply() {
   const c = chats.find(x => x.id === activeChat);
@@ -1471,12 +1537,12 @@ function initFirestoreRealtime() {
   snap(collection(db, "chatbot_logs"), s => {
     chats = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (toDate(b.updatedAt || b.createdAt) || 0) - (toDate(a.updatedAt || a.createdAt) || 0));
     renderChats();
-    if (activeChat) openChat(activeChat);
+    if (activeChat) openChat(activeChat, true);
   });
 }
 
 Object.assign(window, {
-  go, toggleSidebar, toggleTheme, logout, openPkgForm, closePkgForm, previewImg, filterPkg, savePackage, addGalleryFiles, galMove, galDel, scanPoster, renderIncPreview, toggleIncPin, removePkg, renderPkgs, toggleFeatured,
+  go, toggleSidebar, toggleTheme, logout, openPkgForm, closePkgForm, closeChat, previewImg, filterPkg, savePackage, addGalleryFiles, galMove, galDel, scanPoster, renderIncPreview, toggleIncPin, removePkg, renderPkgs, toggleFeatured,
   filterInq, renderInquiries, exportInquiries,
   filterRev, renderRevenue, exportRevenue,
   openDetail, closeDetail, sendInquiryReply, confirmInquiry, cancelInquiry, requestPayment, savePaymentDetails, renderUsers, openChat, filterChats, sendChatReply, resolveChat

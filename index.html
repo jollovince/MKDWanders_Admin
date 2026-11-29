@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>MKDWander Admin Dashboard</title>
 <link rel="icon" type="image/png" href="images/logo.png">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -343,8 +343,11 @@ tbody tr{transition:background .12s}@media(hover:hover){tbody tr:hover{backgroun
           <button class="btn-orange" onclick="openPkgForm()"><i class="ti ti-plus" aria-hidden="true"></i> Add new package</button>
         </div>
       </div>
-      <div class="add-form" id="pkg-form">
-        <h3 class="add-form-title" id="pkg-form-title" tabindex="-1">Add a new destination package</h3>
+      <dialog class="add-form sheet" id="pkg-form" aria-labelledby="pkg-form-title">
+        <div class="sheet-hd">
+          <h2 class="add-form-title" id="pkg-form-title" tabindex="-1">Add a new destination package</h2>
+          <button type="button" class="close-x" onclick="closePkgForm()" aria-label="Close package form"><i class="ti ti-x" aria-hidden="true"></i></button>
+        </div>
         <input type="hidden" id="pkg-id"><input type="hidden" id="pkg-old-poster">
         <div class="form-body">
           <section class="form-sec">
@@ -487,7 +490,8 @@ tbody tr{transition:background .12s}@media(hover:hover){tbody tr:hover{backgroun
           </section>
         </div>
         <div class="form-actions"><button type="button" class="btn-outline" onclick="closePkgForm()">Cancel</button><button class="btn-orange" id="btn-save-pkg" onclick="savePackage()"><i class="ti ti-check" aria-hidden="true"></i> Save package</button></div>
-      </div>
+        <div class="toast-host" role="status" aria-live="polite"></div>
+      </dialog>
       <div class="tbl-wrap" role="region" aria-label="Tour packages table" tabindex="0"><table aria-label="Tour packages"><thead><tr><th>Photo</th><th>Code</th><th>Package name</th><th>Destination</th><th>Region</th><th>Duration</th><th>Price / pax</th><th>Rating</th><th>Featured</th><th>Actions</th></tr></thead>
       <tbody id="pkg-body"><tr><td colspan="10" class="empty-row">Loading packages from Firestore...</td></tr></tbody></table></div>
     </div>
@@ -539,11 +543,13 @@ tbody tr{transition:background .12s}@media(hover:hover){tbody tr:hover{backgroun
       </div>
 
       <!-- Booking details -->
-      <section class="inq-detail" id="inq-detail" aria-labelledby="booking-detail-title" tabindex="-1">
-        <div class="inq-det-hd">
-          <div><p class="booking-eyebrow">Booking inquiry</p><h2 id="booking-detail-title">Booking details</h2><div class="inq-det-ref" id="det-ref"></div></div>
+      <dialog class="inq-detail sheet" id="inq-detail" aria-labelledby="booking-detail-title">
+        <div class="inq-det-hd sheet-hd">
+          <div><p class="booking-eyebrow">Booking inquiry</p><h2 id="booking-detail-title" tabindex="-1">Booking details</h2><div class="inq-det-ref" id="det-ref"></div></div>
           <button type="button" class="close-x" onclick="closeDetail()" aria-label="Close booking details"><i class="ti ti-x" aria-hidden="true"></i></button>
         </div>
+        <div class="sheet-body det-layout">
+        <div class="det-main">
         <div class="booking-summary">
           <div><span class="booking-label">Primary traveler</span><div class="inq-det-name" id="det-name"></div><div id="det-status"></div></div>
           <div class="booking-total"><span class="booking-label">Total booking amount</span><strong id="det-price"></strong></div>
@@ -568,18 +574,21 @@ tbody tr{transition:background .12s}@media(hover:hover){tbody tr:hover{backgroun
             <p class="feature-note">Check your bank or e-wallet for the payment before confirming.</p>
           </section>
         </div>
+        </div>
         <section class="booking-response" aria-labelledby="booking-response-title">
           <h3 id="booking-response-title">Manage this inquiry</h3>
           <div class="form-field-full" id="box-final-amount"><label for="final-amount">Final amount to pay (PHP)</label><input type="number" id="final-amount" min="0" step="0.01" placeholder="e.g. 68998" aria-describedby="final-amount-help"><p class="feature-note" id="final-amount-help">Set the final quote for a solo or special rate. This amount appears on the traveler's payment screen.</p></div>
           <div class="form-field-full"><label for="reply-text">Message to traveler</label><textarea class="reply-textarea" id="reply-text" placeholder="Write a reply or payment instructions..."></textarea></div>
-          <div class="reply-row booking-actions">
-            <button class="btn-orange" id="btn-req-pay" onclick="requestPayment()"><i class="ti ti-cash" aria-hidden="true"></i> Request payment</button>
-            <button class="btn-confirm" onclick="confirmInquiry()"><i class="ti ti-check" aria-hidden="true"></i> Confirm payment</button>
-            <button class="btn-outline" onclick="sendInquiryReply()"><i class="ti ti-message-share" aria-hidden="true"></i> Send message</button>
-            <button class="btn-danger" onclick="cancelInquiry()"><i class="ti ti-x" aria-hidden="true"></i> Cancel booking</button>
-          </div>
         </section>
-      </section>
+        </div>
+        <div class="reply-row booking-actions sheet-ft">
+          <button class="btn-orange" id="btn-req-pay" onclick="requestPayment()"><i class="ti ti-cash" aria-hidden="true"></i> Request payment</button>
+          <button class="btn-confirm" onclick="confirmInquiry()"><i class="ti ti-check" aria-hidden="true"></i> Confirm payment</button>
+          <button class="btn-outline" onclick="sendInquiryReply()"><i class="ti ti-message-share" aria-hidden="true"></i> Send message</button>
+          <button class="btn-danger" onclick="cancelInquiry()"><i class="ti ti-x" aria-hidden="true"></i> Cancel booking</button>
+        </div>
+        <div class="toast-host" role="status" aria-live="polite"></div>
+      </dialog>
     </div>
     <!-- Payments & Revenue Ledger Section -->
     <div class="section" id="sec-revenue">
@@ -714,8 +723,8 @@ tbody tr{transition:background .12s}@media(hover:hover){tbody tr:hover{backgroun
             <button class="filt-btn" onclick="filterChats('resolved',this)">Resolved</button>
           </div>
           <div id="chat-session-list"></div></div>
-        <div class="chat-win"><div class="chat-win-hd"><div id="chat-active-name">MKDWander Live Support</div><div class="chat-win-sub" id="chat-active-sub">Real-time chatbot feed</div></div>
-          <div class="chat-msgs" id="chat-msgs-container"><div class="empty-row">Select a session to view its conversation.</div></div>
+        <div class="chat-win" id="chat-win"><div class="chat-win-hd"><button type="button" class="chat-back close-x" onclick="closeChat()" aria-label="Back to conversations"><i class="ti ti-arrow-left" aria-hidden="true"></i></button><div class="chat-win-titles"><div id="chat-active-name" tabindex="-1">MKDWander Live Support</div><div class="chat-win-sub" id="chat-active-sub">Real-time chatbot feed</div></div></div>
+          <div class="chat-msgs" id="chat-msgs-container" role="log" aria-label="Conversation" tabindex="0"><div class="empty-row">Select a session to view its conversation.</div></div>
           <div class="chat-reply" id="chat-reply-bar" style="display:none">
             <textarea id="chat-reply-text" class="reply-textarea" rows="2" placeholder="Type your reply to the traveler..." aria-label="Reply to traveler"></textarea>
             <div class="chat-reply-actions">

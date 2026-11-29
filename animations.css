@@ -46,9 +46,14 @@ tbody tr,.inq-row,.chat-item{transition:background-color 150ms var(--ease-out)}
 .upload-box{transition-property:border-color,background-color;transition-duration:150ms;transition-timing-function:var(--ease-out)}
 .kpi-card,.card,.tbl-wrap,.chat-list,.chat-win{transition:box-shadow 150ms var(--ease-out)}
 
-/* ---- Forms opening (infrequent): standard enter ---- */
-.add-form{animation:fadeIn 300ms var(--ease-out) both}
-@media(prefers-reduced-motion:no-preference){.add-form{animation-name:enter}}
+/* ---- Overlays opening (infrequent): standard enter. `backwards` releases filter/transform
+        afterwards, so fixed-position children (toasts) stay relative to the viewport ---- */
+dialog.sheet[open]{animation:fadeIn 300ms var(--ease-out) backwards}
+dialog.sheet[open]::backdrop{animation:fadeIn 300ms var(--ease-out) backwards}
+@media(prefers-reduced-motion:no-preference){dialog.sheet[open]{animation-name:enter}}
+/* Mobile chat opening full screen */
+@media(max-width:900px){.chat-layout.chat-open .chat-win{animation:fadeIn 300ms var(--ease-out) backwards}}
+@media(max-width:900px) and (prefers-reduced-motion:no-preference){.chat-layout.chat-open .chat-win{animation-name:enter}}
 
 /* ---- Newest chat bubble only (re-renders must not replay the whole thread) ---- */
 .chat-msgs>:last-child{animation:fadeIn 300ms var(--ease-out) both}
